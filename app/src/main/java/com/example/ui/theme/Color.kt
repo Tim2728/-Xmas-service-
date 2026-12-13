@@ -2,42 +2,42 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Nordic Festive Identity Vault Palette
-val PinePrimary = Color(0xFF0D3B2E)
-val PineContainer = Color(0xFFD5EDE3)
-val OnPineContainer = Color(0xFF06231B)
+// Soft Sky-Blue & Crisp White Minimalist Playful Palette
+val SkyPrimary = Color(0xFF3A9EFF)
+val SkyContainer = Color(0xFFE3F2FF)
+val OnSkyContainer = Color(0xFF0A3D6B)
 
-val CranberrySecondary = Color(0xFFB3262E)
-val CranberryContainer = Color(0xFFFFDAD9)
-val OnCranberryContainer = Color(0xFF410006)
+val PeriwinkleSecondary = Color(0xFF6FA8FF)
+val PeriwinkleContainer = Color(0xFFEDF4FF)
+val OnPeriwinkleContainer = Color(0xFF1A3A66)
 
-val ChampagneGold = Color(0xFFC59B27)
-val ChampagneContainer = Color(0xFFF9EBC1)
-val OnChampagneContainer = Color(0xFF342600)
+val SoftCoralError = Color(0xFFE05D6F)
+val SoftCoralContainer = Color(0xFFFFEAEE)
+val OnSoftCoralContainer = Color(0xFF6B1422)
 
-val SnowBackground = Color(0xFFFBF9F5)
-val SnowSurface = Color(0xFFFFFFFF)
-val SnowSurfaceVariant = Color(0xFFEBE8E0)
-val OnSnowText = Color(0xFF171D1A)
-val OnSnowMuted = Color(0xFF4B5650)
-val OutlineSnow = Color(0xFFC9C6BD)
+val SunnyAccent = Color(0xFFFFB74D)
+val SunnyContainer = Color(0xFFFFF4E0)
+val OnSunnyContainer = Color(0xFF593800)
 
-// Dark Theme Tokens
-val PineDarkPrimary = Color(0xFF7FD9B8)
-val PineDarkContainer = Color(0xFF144D3D)
-val OnPineDarkContainer = Color(0xFFCFF7E7)
+val CloudBackground = Color(0xFFF5FAFF)
+val PureWhiteSurface = Color(0xFFFFFFFF)
+val MistSurfaceVariant = Color(0xFFEBF3FC)
+val InkBlueText = Color(0xFF172B42)
+val MutedSkyText = Color(0xFF5D7691)
+val SoftSkyOutline = Color(0xFFD2E4F6)
 
-val CranberryDarkSecondary = Color(0xFFFFB3B4)
-val CranberryDarkContainer = Color(0xFF7D1920)
-val OnCranberryDarkContainer = Color(0xFFFFDAD9)
+// Clean Soft Sky Dark Theme Tokens
+val SkyDarkPrimary = Color(0xFF82C4FF)
+val SkyDarkContainer = Color(0xFF174570)
+val OnSkyDarkContainer = Color(0xFFD9EEFF)
 
-val GoldDarkTertiary = Color(0xFFF0C95A)
-val GoldDarkContainer = Color(0xFF533F00)
-val OnGoldDarkContainer = Color(0xFFFFE59D)
+val PeriwinkleDarkSecondary = Color(0xFFA7CBFF)
+val PeriwinkleDarkContainer = Color(0xFF213C63)
+val OnPeriwinkleDarkContainer = Color(0xFFE0ECFF)
 
-val MidnightEvergreenBg = Color(0xFF081A14)
-val MidnightEvergreenSurface = Color(0xFF0E261E)
-val MidnightEvergreenVariant = Color(0xFF17352B)
-val OnMidnightText = Color(0xFFE9F2ED)
-val OnMidnightMuted = Color(0xFFA7BDB3)
-val OutlineMidnight = Color(0xFF2D4A3F)
+val NightSkyBg = Color(0xFF0B1929)
+val NightSkySurface = Color(0xFF112338)
+val NightSkyVariant = Color(0xFF1A324D)
+val OnNightSkyText = Color(0xFFEAF4FF)
+val OnNightSkyMuted = Color(0xFF9BB7D4)
+val OutlineNightSky = Color(0xFF2C4B6E)

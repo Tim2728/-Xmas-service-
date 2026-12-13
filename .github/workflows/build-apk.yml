@@ -24,6 +24,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null || true
+          fi
+
       - name: Ensure debug keystore exists
         run: |
           if [ ! -f debug.keystore ]; then
@@ -53,5 +60,6 @@ jobs:
         run: |
           gh release delete latest-apk --yes || true
           gh release create latest-apk XmasService-debug.apk \
+            --target "${{ github.sha }}" \
             --title "Xmas Service Debug APK" \
             --notes "Automated APK build from GitHub Actions. Download XmasService-debug.apk below to install on Android."

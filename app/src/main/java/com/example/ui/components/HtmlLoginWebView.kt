@@ -38,7 +38,6 @@ private class XmasJsBridge(
 @Composable
 fun HtmlLoginWebView(
   htmlContent: String,
-  gasApiUrl: String,
   authEvent: WebAuthBridgeEvent?,
   onLoginSubmitted: (email: String, password: String) -> Unit,
   modifier: Modifier = Modifier,
@@ -46,16 +45,6 @@ fun HtmlLoginWebView(
   val latestOnLogin by rememberUpdatedState(onLoginSubmitted)
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
   var isPageReady by remember { mutableStateOf(false) }
-
-  LaunchedEffect(isPageReady, gasApiUrl) {
-    val wv = webViewRef ?: return@LaunchedEffect
-    if (!isPageReady) return@LaunchedEffect
-    val isLive = gasApiUrl.isNotBlank()
-    val modeLabel = if (isLive) "Google Apps Script API" else "Local Sandbox Verifier"
-    val js =
-      "window.setXmasApiConfig(${JSONObject.quote(modeLabel)}, $isLive, ${JSONObject.quote(gasApiUrl)});"
-    wv.evaluateJavascript(js, null)
-  }
 
   LaunchedEffect(authEvent?.id, isPageReady) {
     val wv = webViewRef ?: return@LaunchedEffect
@@ -85,7 +74,7 @@ fun HtmlLoginWebView(
     modifier =
       modifier
         .fillMaxWidth()
-        .heightIn(min = 420.dp)
+        .heightIn(min = 390.dp)
         .testTag("html_login_webview"),
     factory = { context ->
       WebView(context).apply {

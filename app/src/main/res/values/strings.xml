@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Xmas Service</string>
-    <string name="nav_portal">Portal</string>
+    <string name="nav_portal">หน้าหลัก</string>
     <string name="nav_sdk">SDK</string>
-    <string name="nav_api">Apps Script</string>
-    <string name="cd_banner">Xmas Service Identity Vault Banner</string>
+    <string name="cd_banner">Xmas Service Sky Banner</string>
 </resources>

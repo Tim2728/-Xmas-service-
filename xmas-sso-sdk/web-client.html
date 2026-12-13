@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xmas Service — Secure SSO</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5faff;
+    --card: #ffffff;
+    --ink: #172b42;
+    --muted: #5d7691;
+    --sky: #3a9eff;
+    --sky-soft: #e6f3ff;
+    --border: #d2e4f6;
+    --err: #b8293d;
+    --err-bg: #ffecef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0b1929;
+      --card: #112338;
+      --ink: #eaf4ff;
+      --muted: #9bb7d4;
+      --sky: #74bdff;
+      --sky-soft: #174570;
+      --border: #2c4b6e;
+      --err: #ffb3be;
+      --err-bg: #4d1924;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, sans-serif;
+    padding: 16px;
+  }
+  main {
+    width: min(380px, 100%);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    padding: 28px;
+    box-shadow: 0 10px 30px rgba(23, 43, 66, 0.08);
+  }
+  h1 { font-size: 1.35rem; margin: 0 0 8px; }
+  p { margin: 0 0 14px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+  .vault {
+    display: none;
+    background: var(--sky-soft);
+    border-radius: 18px;
+    padding: 14px;
+    margin: 14px 0;
+  }
+  .vault.visible { display: block; }
+  .vault-title { font-size: 0.9rem; font-weight: 700; color: var(--sky); margin-bottom: 6px; }
+  .vault-body { font-size: 0.95rem; color: var(--ink); word-break: break-word; }
+  .err {
+    display: none;
+    background: var(--err-bg);
+    color: var(--err);
+    border-radius: 14px;
+    padding: 12px;
+    font-size: 0.9rem;
+    margin-bottom: 12px;
+  }
+  .err.visible { display: block; }
+  button {
+    width: 100%;
+    min-height: 48px;
+    padding: 13px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sky);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  @media (prefers-color-scheme: dark) {
+    button { color: #062847; }
+  }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">เข้าสู่ระบบ Xmas Service</h1>
+  <p id="msg">ยืนยันตัวตนผ่านแอป Xmas Service บน Android เพื่อเข้าถึงข้อมูลเฉพาะสมาชิก</p>
+
+  <div id="errorBox" class="err" role="alert"></div>
+
+  <!-- ข้อมูลลับไม่ได้อยู่ใน HTML แต่จะโหลดจาก Apps Script เมื่อตรวจ Session ผ่านเท่านั้น -->
+  <div id="secretVault" class="vault">
+    <div class="vault-title" id="verifiedEmailLabel"></div>
+    <div class="vault-body" id="secretContent"></div>
+  </div>
+
+  <button id="btn">เข้าสู่ระบบด้วย Xmas Service</button>
+</main>
+
+<script>
+(function () {
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxhOiZm0K0gKCPSjWn9TNsi_omLAqFs6s93U_k58oHpNZkJcIBM214m2s58U7MRuFotTw/exec";
+  const APP_NAME = "Xmas Service Web";
+
+  const $ = (id) => document.getElementById(id);
+  // ต้องใช้ localStorage เพราะเวลาแอป Android เปิดเบราว์เซอร์กลับมาจะเป็นแท็บใหม่
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} }
+  };
+
+  function makeState() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function showError(msg) {
+    const box = $("errorBox");
+    if (!msg) {
+      box.className = "err";
+      box.textContent = "";
+    } else {
+      box.className = "err visible";
+      box.textContent = msg;
+    }
+  }
+
+  async function callGas(payload) {
+    const resp = await fetch(GAS_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    return await resp.json();
+  }
+
+  function startLogin() {
+    showError("");
+    const state = makeState();
+    store.set("sso_state", state);
+    const callback = location.origin + location.pathname + "?state=" + encodeURIComponent(state);
+    location.href =
+      "xmassso://auth?callback=" + encodeURIComponent(callback) +
+      "&app_name=" + encodeURIComponent(APP_NAME);
+  }
+
+  async function logout() {
+    const token = store.get("web_session_token");
+    store.del("web_session_token");
+    if (token) {
+      try { await callGas({ action: "logout_web", webSessionToken: token }); } catch {}
+    }
+    renderLoggedOut();
+  }
+
+  function renderLoggedOut() {
+    $("title").textContent = "เข้าสู่ระบบ Xmas Service";
+    $("msg").textContent = "ยืนยันตัวตนผ่านแอป Xmas Service บน Android เพื่อเข้าถึงข้อมูลเฉพาะสมาชิก";
+    $("secretVault").className = "vault";
+    $("verifiedEmailLabel").textContent = "";
+    $("secretContent").textContent = "";
+    $("btn").disabled = false;
+    $("btn").textContent = "เข้าสู่ระบบด้วย Xmas Service";
+    $("btn").onclick = startLogin;
+  }
+
+  async function loadProtectedSecret(webSessionToken, fallbackEmail) {
+    $("btn").disabled = true;
+    $("msg").textContent = "กำลังตรวจสอบสิทธิ์กับเซิร์ฟเวอร์...";
+    try {
+      const res = await callGas({ action: "get_secret", webSessionToken: webSessionToken });
+      if (!res || !res.ok) {
+        store.del("web_session_token");
+        renderLoggedOut();
+        showError((res && res.error) ? res.error : "Session หมดอายุ กรุณาเข้าสู่ระบบใหม่");
+        return;
+      }
+      const verifiedEmail = res.email || fallbackEmail || "";
+      $("title").textContent = "ยืนยันตัวตนสำเร็จ";
+      $("msg").textContent = "เข้าสู่ระบบแล้ว: " + verifiedEmail;
+      $("verifiedEmailLabel").textContent = "อีเมล: " + verifiedEmail;
+      $("secretContent").textContent = res.secretData || "";
+      $("secretVault").className = "vault visible";
+      $("btn").disabled = false;
+      $("btn").textContent = "ออกจากระบบ";
+      $("btn").onclick = logout;
+    } catch (err) {
+      renderLoggedOut();
+      showError("ไม่สามารถติดต่อเซิร์ฟเวอร์ได้");
+    }
+  }
+
+  async function handleCallback() {
+    const q = new URLSearchParams(location.search.replace(/(?!^)\?/g, "&"));
+
+    if (q.has("error")) {
+      history.replaceState(null, "", location.pathname);
+      renderLoggedOut();
+      showError("ผู้ใช้ไม่อนุญาตการเข้าสู่ระบบ");
+      return;
+    }
+
+    if (q.has("code")) {
+      const code = q.get("code");
+      const returnedState = q.get("state");
+      const expectedState = store.get("sso_state");
+      store.del("sso_state");
+      history.replaceState(null, "", location.pathname);
+
+      if (!returnedState || returnedState !== expectedState) {
+        renderLoggedOut();
+        showError("คำขอไม่ตรงกัน (State mismatch) กรุณาลองใหม่อีกครั้ง");
+        return;
+      }
+
+      $("btn").disabled = true;
+      $("msg").textContent = "กำลังนำ code ไปตรวจสอบกับ Apps Script...";
+      try {
+        const exchangeRes = await callGas({ action: "exchange_code", code: code });
+        if (!exchangeRes || !exchangeRes.ok || !exchangeRes.webSessionToken) {
+          renderLoggedOut();
+          showError((exchangeRes && exchangeRes.error) ? exchangeRes.error : "Code หมดอายุหรือไม่ถูกต้อง");
+          return;
+        }
+        store.set("web_session_token", exchangeRes.webSessionToken);
+        await loadProtectedSecret(exchangeRes.webSessionToken, exchangeRes.email);
+      } catch (err) {
+        renderLoggedOut();
+        showError("ตรวจสอบ code ไม่สำเร็จ");
+      }
+      return;
+    }
+
+    const existingToken = store.get("web_session_token");
+    if (existingToken) {
+      await loadProtectedSecret(existingToken, "");
+    } else {
+      renderLoggedOut();
+    }
+  }
+
+  handleCallback();
+})();
+</script>
+</body>
+</html>

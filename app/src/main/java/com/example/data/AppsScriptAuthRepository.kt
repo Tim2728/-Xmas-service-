@@ -1,6 +1,5 @@
 package com.example.data
 
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,21 +9,24 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-enum class AuthSource {
-  GOOGLE_APPS_SCRIPT,
-  LOCAL_SANDBOX,
+sealed interface LoginStepResult {
+  data class OtpRequired(val email: String, val message: String) : LoginStepResult
+
+  data class Error(val message: String) : LoginStepResult
 }
 
-sealed interface AuthApiResult {
-  data class Success(val email: String, val source: AuthSource) : AuthApiResult
+sealed interface OtpVerifyResult {
+  data class Success(val email: String, val appSessionToken: String) : OtpVerifyResult
 
-  data class Error(val message: String) : AuthApiResult
+  data class Error(val message: String) : OtpVerifyResult
 }
 
-sealed interface GasHealthResult {
-  data class Online(val serviceName: String, val allowedEmail: String?) : GasHealthResult
+sealed interface AuthCodeResult {
+  data class Success(val code: String) : AuthCodeResult
 
-  data class Failure(val message: String) : GasHealthResult
+  data class SessionExpired(val message: String) : AuthCodeResult
+
+  data class Error(val message: String) : AuthCodeResult
 }
 
 class AppsScriptAuthRepository {
@@ -34,136 +36,216 @@ class AppsScriptAuthRepository {
       .followRedirects(true)
       .followSslRedirects(true)
       .connectTimeout(15, TimeUnit.SECONDS)
-      .readTimeout(20, TimeUnit.SECONDS)
+      .readTimeout(25, TimeUnit.SECONDS)
       .build()
 
-  suspend fun authenticate(
-    email: String,
-    password: String,
-    gasApiUrl: String,
-  ): AuthApiResult =
+  suspend fun requestLoginOtp(email: String, password: String): LoginStepResult =
     withContext(Dispatchers.IO) {
       val normalizedEmail = email.trim().lowercase()
       if (normalizedEmail.isEmpty() || password.isEmpty()) {
-        return@withContext AuthApiResult.Error("กรุณากรอกอีเมลและรหัสผ่าน")
+        return@withContext LoginStepResult.Error("กรุณากรอกอีเมลและรหัสผ่าน")
       }
 
       if (normalizedEmail != ALLOWED_EMAIL) {
-        return@withContext AuthApiResult.Error(
-          "บัญชีนี้ไม่ได้รับอนุญาต (รองรับเฉพาะ $ALLOWED_EMAIL)"
-        )
+        return@withContext LoginStepResult.Error("อีเมลหรือรหัสผ่านไม่ถูกต้อง")
       }
 
-      val cleanUrl = gasApiUrl.trim()
-      if (cleanUrl.isNotEmpty()) {
-        if (!isValidAppsScriptUrl(cleanUrl)) {
-          return@withContext AuthApiResult.Error(
-            "URL ต้องขึ้นต้นด้วย https://script.google.com/ หรือ https://script.googleusercontent.com/"
+      val payload =
+        JSONObject().apply {
+          put("action", "login")
+          put("email", normalizedEmail)
+          put("password", password)
+        }
+
+      val response = postToAppsScript(payload)
+      if (response == null) {
+        return@withContext LoginStepResult.Error("ไม่สามารถเชื่อมต่อ Apps Script API ได้")
+      }
+
+      val (httpOk, raw) = response
+      if (!httpOk) {
+        return@withContext LoginStepResult.Error(raw)
+      }
+
+      return@withContext parseLoginJson(raw)
+    }
+
+  suspend fun verifyOtp(email: String, otp: String): OtpVerifyResult =
+    withContext(Dispatchers.IO) {
+      val cleanOtp = otp.trim()
+      if (!cleanOtp.matches(Regex("^\\d{6}$"))) {
+        return@withContext OtpVerifyResult.Error("กรุณากรอกรหัสยืนยัน 6 หลัก")
+      }
+
+      val payload =
+        JSONObject().apply {
+          put("action", "verify_otp")
+          put("email", email.trim().lowercase())
+          put("otp", cleanOtp)
+        }
+
+      val response = postToAppsScript(payload)
+      if (response == null) {
+        return@withContext OtpVerifyResult.Error("ไม่สามารถเชื่อมต่อ Apps Script API ได้")
+      }
+
+      val (httpOk, raw) = response
+      if (!httpOk) {
+        return@withContext OtpVerifyResult.Error(raw)
+      }
+
+      return@withContext parseVerifyOtpJson(raw)
+    }
+
+  suspend fun resendOtp(email: String): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      val payload =
+        JSONObject().apply {
+          put("action", "resend_otp")
+          put("email", email.trim().lowercase())
+        }
+
+      val response = postToAppsScript(payload)
+        ?: return@withContext Result.failure(IllegalStateException("ไม่สามารถส่งรหัสใหม่ได้"))
+      val (httpOk, raw) = response
+      if (!httpOk) return@withContext Result.failure(IllegalStateException(raw))
+
+      return@withContext try {
+        val json = JSONObject(raw)
+        if (isJsonSuccess(json)) {
+          Result.success(Unit)
+        } else {
+          Result.failure(
+            IllegalStateException(
+              json.optString("error", json.optString("message", "ส่งรหัสใหม่ไม่สำเร็จ"))
+            )
           )
         }
-        return@withContext authenticateWithAppsScript(cleanUrl, normalizedEmail, password)
-      }
-
-      // Built-in single-account SHA-256 verifier when GAS Web App URL is not yet configured
-      val digest = sha256Hex(password)
-      if (constantTimeEquals(digest, EXPECTED_PASSWORD_SHA256)) {
-        AuthApiResult.Success(email = ALLOWED_EMAIL, source = AuthSource.LOCAL_SANDBOX)
-      } else {
-        AuthApiResult.Error("รหัสผ่านไม่ถูกต้อง")
+      } catch (_: Exception) {
+        Result.failure(IllegalStateException("รูปแบบข้อมูลตอบกลับไม่ถูกต้อง"))
       }
     }
 
-  private fun authenticateWithAppsScript(
-    url: String,
-    email: String,
-    password: String,
-  ): AuthApiResult {
-    return try {
-      val jsonPayload =
-        JSONObject().apply {
-          put("action", "login")
-          put("email", email)
-          put("password", password)
-        }
-      val body =
-        jsonPayload.toString().toRequestBody("text/plain; charset=utf-8".toMediaType())
-
-      val request = Request.Builder().url(url).post(body).build()
-      client.newCall(request).execute().use { response ->
-        val raw = response.body?.string().orEmpty()
-        if (!response.isSuccessful) {
-          return AuthApiResult.Error("Apps Script HTTP ${response.code}")
-        }
-        val json = JSONObject(raw)
-        val ok = json.optBoolean("ok", false)
-        if (!ok) {
-          val err = json.optString("error", "การยืนยันตัวตนผ่าน Apps Script ไม่สำเร็จ")
-          return AuthApiResult.Error(err)
-        }
-        val returnedEmail = json.optString("email", "").trim().lowercase()
-        if (returnedEmail != ALLOWED_EMAIL) {
-          return AuthApiResult.Error("API ส่งกลับอีเมลที่ไม่ตรงกับบัญชีที่อนุญาต")
-        }
-        AuthApiResult.Success(email = ALLOWED_EMAIL, source = AuthSource.GOOGLE_APPS_SCRIPT)
+  /** Requests a single-use, 60-second authorization code from Google Apps Script. */
+  suspend fun issueAuthCode(appSessionToken: String, callbackOrigin: String): AuthCodeResult =
+    withContext(Dispatchers.IO) {
+      if (appSessionToken.isBlank()) {
+        return@withContext AuthCodeResult.SessionExpired("กรุณาเข้าสู่ระบบใหม่อีกครั้ง")
       }
-    } catch (e: Exception) {
-      AuthApiResult.Error("เชื่อมต่อ Google Apps Script ไม่สำเร็จ: ${e.localizedMessage ?: "Unknown error"}")
+
+      val payload =
+        JSONObject().apply {
+          put("action", "issue_auth_code")
+          put("appSessionToken", appSessionToken)
+          put("callbackOrigin", callbackOrigin)
+        }
+
+      val response = postToAppsScript(payload)
+        ?: return@withContext AuthCodeResult.Error("ไม่สามารถเชื่อมต่อ Apps Script API ได้")
+      val (httpOk, raw) = response
+      if (!httpOk) {
+        return@withContext AuthCodeResult.Error(raw)
+      }
+
+      return@withContext try {
+        val json = JSONObject(raw)
+        if (!isJsonSuccess(json)) {
+          val err = json.optString("error", "ไม่สามารถออกรหัส code ได้")
+          if (json.optBoolean("sessionExpired", false)) {
+            AuthCodeResult.SessionExpired(err)
+          } else {
+            AuthCodeResult.Error(err)
+          }
+        } else {
+          val code = json.optString("code", "").trim()
+          if (code.isEmpty()) {
+            AuthCodeResult.Error("ไม่ได้รับ code จากเซิร์ฟเวอร์")
+          } else {
+            AuthCodeResult.Success(code)
+          }
+        }
+      } catch (_: Exception) {
+        AuthCodeResult.Error("ข้อมูลตอบกลับจาก Apps Script ไม่ถูกต้อง")
+      }
+    }
+
+  suspend fun logoutApp(appSessionToken: String?) {
+    if (appSessionToken.isNullOrBlank()) return
+    withContext(Dispatchers.IO) {
+      val payload =
+        JSONObject().apply {
+          put("action", "logout_app")
+          put("appSessionToken", appSessionToken)
+        }
+      postToAppsScript(payload)
     }
   }
 
-  suspend fun testGasHealth(gasApiUrl: String): GasHealthResult =
-    withContext(Dispatchers.IO) {
-      val cleanUrl = gasApiUrl.trim()
-      if (!isValidAppsScriptUrl(cleanUrl)) {
-        return@withContext GasHealthResult.Failure(
-          "URL ต้องเป็น https://script.google.com/macros/s/.../exec"
-        )
-      }
-      return@withContext try {
-        val request = Request.Builder().url(cleanUrl).get().build()
-        client.newCall(request).execute().use { response ->
-          val raw = response.body?.string().orEmpty()
-          if (!response.isSuccessful) {
-            return@withContext GasHealthResult.Failure("HTTP ${response.code}")
-          }
-          val json = JSONObject(raw)
-          if (json.optBoolean("ok", false)) {
-            GasHealthResult.Online(
-              serviceName = json.optString("service", "Xmas Service Auth API"),
-              allowedEmail = json.optString("allowedEmail", ALLOWED_EMAIL),
-            )
-          } else {
-            GasHealthResult.Failure(json.optString("error", "API returned ok=false"))
-          }
+  private fun postToAppsScript(payload: JSONObject): Pair<Boolean, String>? {
+    return try {
+      val body = payload.toString().toRequestBody("text/plain; charset=utf-8".toMediaType())
+      val request = Request.Builder().url(GAS_API_URL).post(body).build()
+      client.newCall(request).execute().use { response ->
+        val raw = response.body?.string()?.trim().orEmpty()
+        if (!response.isSuccessful) {
+          false to "เชื่อมต่อ API ไม่สำเร็จ (HTTP ${response.code})"
+        } else {
+          true to raw
         }
-      } catch (e: Exception) {
-        GasHealthResult.Failure(e.localizedMessage ?: "Connection failed")
       }
+    } catch (_: Exception) {
+      null
     }
+  }
+
+  private fun parseLoginJson(raw: String): LoginStepResult {
+    return try {
+      if (!raw.startsWith("{")) {
+        return LoginStepResult.Error("Apps Script ยังไม่รองรับ OTP (กรุณาอัปเดต Code.gs)")
+      }
+      val json = JSONObject(raw)
+      if (!isJsonSuccess(json)) {
+        val err = json.optString("error", json.optString("message", "อีเมลหรือรหัสผ่านไม่ถูกต้อง"))
+        return LoginStepResult.Error(err)
+      }
+      val msg = json.optString("message", "ส่งรหัสยืนยัน 6 หลักไปทางอีเมลแล้ว")
+      LoginStepResult.OtpRequired(email = ALLOWED_EMAIL, message = msg)
+    } catch (_: Exception) {
+      LoginStepResult.Error("ข้อมูลจาก Apps Script ไม่ถูกต้อง")
+    }
+  }
+
+  private fun parseVerifyOtpJson(raw: String): OtpVerifyResult {
+    return try {
+      if (!raw.startsWith("{")) {
+        return OtpVerifyResult.Error("Apps Script ยังไม่รองรับการตรวจรหัส OTP")
+      }
+      val json = JSONObject(raw)
+      if (!isJsonSuccess(json)) {
+        val err = json.optString("error", json.optString("message", "รหัส 6 หลักไม่ถูกต้อง"))
+        return OtpVerifyResult.Error(err)
+      }
+      val returnedEmail = json.optString("email", ALLOWED_EMAIL).trim().lowercase()
+      val sessionToken = json.optString("appSessionToken", "").trim()
+      if (returnedEmail != ALLOWED_EMAIL || sessionToken.isEmpty()) {
+        return OtpVerifyResult.Error("ไม่ได้รับ session token จาก Apps Script (กรุณาอัปเดต Code.gs)")
+      }
+      OtpVerifyResult.Success(email = ALLOWED_EMAIL, appSessionToken = sessionToken)
+    } catch (_: Exception) {
+      OtpVerifyResult.Error("ข้อมูลตอบกลับจาก Apps Script ไม่ถูกต้อง")
+    }
+  }
+
+  private fun isJsonSuccess(json: JSONObject): Boolean {
+    return json.optBoolean("ok", false) ||
+      json.optBoolean("success", false) ||
+      json.optString("status", "").equals("success", ignoreCase = true) ||
+      json.optString("status", "").equals("ok", ignoreCase = true)
+  }
 
   companion object {
     const val ALLOWED_EMAIL = "timmas121053@gmail.com"
-    private const val EXPECTED_PASSWORD_SHA256 =
-      "3b5aca91ce8fb025d5402922d7affda1cafbd32714a8846357ee6fdb84b7c228"
-
-    fun isValidAppsScriptUrl(url: String): Boolean {
-      val lower = url.trim().lowercase()
-      return lower.startsWith("https://script.google.com/") ||
-        lower.startsWith("https://script.googleusercontent.com/")
-    }
-
-    private fun sha256Hex(input: String): String {
-      val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-      return bytes.joinToString("") { "%02x".format(it) }
-    }
-
-    private fun constantTimeEquals(a: String, b: String): Boolean {
-      if (a.length != b.length) return false
-      var diff = 0
-      for (i in a.indices) {
-        diff = diff or (a[i].code xor b[i].code)
-      }
-      return diff == 0
-    }
+    const val GAS_API_URL =
+      "https://script.google.com/macros/s/AKfycbxhOiZm0K0gKCPSjWn9TNsi_omLAqFs6s93U_k58oHpNZkJcIBM214m2s58U7MRuFotTw/exec"
   }
 }
