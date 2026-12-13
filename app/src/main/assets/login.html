@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Xmas Service — HTML Login</title>
+  <style>
+    :root {
+      --bg: #fbf9f5;
+      --card: #ffffff;
+      --pine: #0d3b2e;
+      --pine-soft: #e6f2ed;
+      --crimson: #b3262e;
+      --gold: #c59b27;
+      --text: #171d1a;
+      --muted: #526059;
+      --border: #d9d5cb;
+      --input-bg: #f6f4ee;
+      --error-bg: #fdecec;
+      --error-text: #9c1c23;
+      --ok-bg: #e3f5ec;
+      --ok-text: #0b4a33;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #081a14;
+        --card: #0e261e;
+        --pine: #7fd9b8;
+        --pine-soft: #173a2e;
+        --crimson: #ff8a8d;
+        --gold: #f0c95a;
+        --text: #e9f2ed;
+        --muted: #9eb3a9;
+        --border: #28473c;
+        --input-bg: #133127;
+        --error-bg: #451519;
+        --error-text: #ffb4b6;
+        --ok-bg: #123c2c;
+        --ok-text: #95f2cc;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(13, 59, 46, 0.08);
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: var(--pine-soft);
+      color: var(--pine);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .dot.live {
+      background: #1ea968;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus {
+      border-color: var(--pine);
+      box-shadow: 0 0 0 3px rgba(13, 59, 46, 0.14);
+    }
+
+    .password-input {
+      padding-right: 64px;
+    }
+
+    .toggle-btn {
+      position: absolute;
+      right: 6px;
+      min-width: 48px;
+      min-height: 40px;
+      border: none;
+      background: transparent;
+      color: var(--pine);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    .policy-note {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--input-bg);
+      border-left: 3px solid var(--gold);
+      padding: 9px 11px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: 14px;
+      background: #0d3b2e;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .submit-btn {
+        background: #7fd9b8;
+        color: #05261b;
+      }
+    }
+
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      display: none;
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .status-box.error {
+      display: block;
+      background: var(--error-bg);
+      color: var(--error-text);
+    }
+
+    .status-box.success {
+      display: block;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .submit-btn.loading .spinner {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge-row">
+      <span class="pill">HTML AUTH PORTAL</span>
+      <span class="pill" id="modePill">
+        <span class="dot" id="modeDot"></span>
+        <span id="modeText">Apps Script API</span>
+      </span>
+    </div>
+
+    <h1>เข้าสู่ระบบ Xmas Service</h1>
+    <p class="subtitle">ยืนยันตัวตนผ่านหน้าเว็บ HTML เพื่อรับสิทธิ์บัญชีอีเมลเดียว</p>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="emailInput">Email Address</label>
+        <input
+          id="emailInput"
+          type="email"
+          inputmode="email"
+          autocomplete="username"
+          placeholder="timmas121053@gmail.com"
+          required
+        />
+      </div>
+
+      <div class="field">
+        <label for="passwordInput">Password</label>
+        <div class="input-wrap">
+          <input
+            id="passwordInput"
+            class="password-input"
+            type="password"
+            autocomplete="current-password"
+            placeholder="••••••••"
+            required
+          />
+          <button type="button" class="toggle-btn" id="togglePwdBtn" aria-label="Toggle password visibility">
+            แสดง
+          </button>
+        </div>
+      </div>
+
+      <div class="policy-note">
+        ระบบจำกัดสิทธิ์เฉพาะบัญชีที่ได้รับอนุญาต และแอปภายนอกที่ Deep Link เข้ามาจะได้รับ <strong>เฉพาะ Email</strong> เท่านั้น
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="submitLabel">เข้าสู่ระบบด้วย HTML API</span>
+      </button>
+
+      <div id="statusBox" class="status-box" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById("loginForm");
+      var emailInput = document.getElementById("emailInput");
+      var passwordInput = document.getElementById("passwordInput");
+      var togglePwdBtn = document.getElementById("togglePwdBtn");
+      var submitBtn = document.getElementById("submitBtn");
+      var submitLabel = document.getElementById("submitLabel");
+      var statusBox = document.getElementById("statusBox");
+      var modeDot = document.getElementById("modeDot");
+      var modeText = document.getElementById("modeText");
+      var configuredGasUrl = "";
+
+      togglePwdBtn.addEventListener("click", function () {
+        var isHidden = passwordInput.type === "password";
+        passwordInput.type = isHidden ? "text" : "password";
+        togglePwdBtn.textContent = isHidden ? "ซ่อน" : "แสดง";
+      });
+
+      function setLoading(loading) {
+        submitBtn.disabled = loading;
+        if (loading) {
+          submitBtn.classList.add("loading");
+          submitLabel.textContent = "กำลังตรวจสอบกับ API...";
+        } else {
+          submitBtn.classList.remove("loading");
+          submitLabel.textContent = "เข้าสู่ระบบด้วย HTML API";
+        }
+      }
+
+      function showStatus(type, message) {
+        statusBox.className = "status-box " + type;
+        statusBox.textContent = message;
+      }
+
+      window.setXmasApiConfig = function (modeLabel, isLiveGas, gasUrl) {
+        modeText.textContent = modeLabel || "Local Sandbox";
+        configuredGasUrl = gasUrl || "";
+        if (isLiveGas) {
+          modeDot.classList.add("live");
+        } else {
+          modeDot.classList.remove("live");
+        }
+      };
+
+      window.onXmasAuthResult = function (result) {
+        setLoading(false);
+        if (result && result.ok) {
+          showStatus("success", "ยืนยันตัวตนสำเร็จ: " + result.email);
+        } else {
+          var err = (result && result.error) ? result.error : "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+          showStatus("error", err);
+        }
+      };
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var email = (emailInput.value || "").trim();
+        var password = passwordInput.value || "";
+
+        if (!email || !password) {
+          showStatus("error", "กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน");
+          return;
+        }
+
+        statusBox.className = "status-box";
+        statusBox.textContent = "";
+        setLoading(true);
+
+        if (window.XmasAuthBridge && typeof window.XmasAuthBridge.login === "function") {
+          window.XmasAuthBridge.login(email, password);
+          return;
+        }
+
+        // Direct browser fallback when hosted directly on web / Apps Script HtmlService
+        if (configuredGasUrl) {
+          fetch(configuredGasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "login", email: email, password: password })
+          })
+            .then(function (resp) { return resp.json(); })
+            .then(function (data) { window.onXmasAuthResult(data); })
+            .catch(function (err) {
+              window.onXmasAuthResult({ ok: false, error: "API error: " + err.message });
+            });
+        } else {
+          window.onXmasAuthResult({ ok: false, error: "ไม่พบ Bridge หรือ Google Apps Script URL" });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

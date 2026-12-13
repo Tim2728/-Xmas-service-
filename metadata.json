@@ -1,0 +1,6 @@
+{
+  "name": "Xmas Service",
+  "description": "HTML login with Google Apps Script API and email-only deep link authentication SDK for external Android apps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
